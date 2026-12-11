@@ -91,6 +91,14 @@ src/account/
 2. 将插件 JAR 文件放入 Keycloak 的 `providers/` 目录
 3. 重启 Keycloak
 
+### 版本兼容
+
+本前端按插件 1.6.0 的接口实现：
+
+- 上传头像时带账户中心的 Bearer 令牌，不再依赖 Cookie。插件从 1.5.0 起拒绝用 Cookie 写入，旧版前端在新插件上上传会失败。
+- 插件 1.6.0 只接受白名单客户端签发的令牌（配置项 `spi-avatar-provider-config-allowed-write-clients`，默认 `account-console`）。本主题用的就是 Keycloak 自带的 `account-console` 客户端，默认配置下无需改动；如果改了白名单，要把 `account-console` 留在里面，否则上传返回 403。
+- 读取头像（`GET /realms/{realm}/avatar`）仍走登录 Cookie，`<img>` 可以直接用这个地址。
+
 ## 贡献
 
 欢迎提交 Issue 和 Pull Request 来改进这个项目。

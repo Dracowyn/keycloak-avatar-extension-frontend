@@ -1,5 +1,5 @@
 /**
- * This file has been claimed for ownership from @keycloakify/keycloak-account-ui version 260200.1.3.
+ * This file has been claimed for ownership from @keycloakify/keycloak-account-ui version 260700.0.4.
  * To relinquish ownership and restore this file to its original content, run the following command:
  *
  * $ npx keycloakify own --path "account/personal-info/PersonalInfo.tsx" --revert
@@ -36,14 +36,14 @@ import { getPersonalInfo, getSupportedLocales, savePersonalInfo } from "../api/m
 import { UserProfileMetadata, UserRepresentation } from "../api/representations";
 import { Page } from "../components/page/Page";
 import UploadAvatarModal from "../components/UploadAvatarModal";
-import type { Environment } from "../environment";
-import { TFuncKey, i18n } from "../i18n";
+import { type AccountEnvironment } from "..";
+import type { TFuncKey } from "../i18n-type";
 import { useAccountAlerts } from "../utils/useAccountAlerts";
 import { usePromise } from "../utils/usePromise";
 
 export const PersonalInfo = () => {
     const { t } = useTranslation();
-    const context = useEnvironment<Environment>();
+    const context = useEnvironment<AccountEnvironment>();
     const [userProfileMetadata, setUserProfileMetadata] = useState<UserProfileMetadata>();
     const [supportedLocales, setSupportedLocales] = useState<string[]>([]);
     const form = useForm<UserRepresentation>({ mode: "onChange" });
@@ -73,12 +73,11 @@ export const PersonalInfo = () => {
             );
             await savePersonalInfo(context, { ...user, attributes });
             const locale = attributes["locale"]?.toString();
-            if (locale)
-                await i18n.changeLanguage(locale, error => {
-                    if (error) {
-                        console.warn("Error(s) loading locale", locale, error);
-                    }
-                });
+            if (locale) {
+                window.dispatchEvent(
+                    new CustomEvent("languageChanged", { detail: { language: locale } })
+                );
+            }
             await context.keycloak.updateToken();
             addAlert(t("accountUpdatedMessage"));
         } catch (error) {
@@ -98,8 +97,8 @@ export const PersonalInfo = () => {
     }
 
     const allFieldsReadOnly = () =>
-        userProfileMetadata?.attributes
-            ?.map(a => a.readOnly)
+        userProfileMetadata.attributes
+            .map(a => a.readOnly)
             .reduce((p, c) => p && c, true);
 
     // delete userProfileMetadata.attributes.avatar;
@@ -131,11 +130,15 @@ export const PersonalInfo = () => {
                         ((key: unknown, params) =>
                             t(key as TFuncKey, params as any)) as TFunction
                     }
-                    renderer={attribute =>
-                        attribute.name === "email" &&
-                        updateEmailFeatureEnabled &&
-                        updateEmailActionEnabled &&
-                        (!isRegistrationEmailAsUsername || isEditUserNameAllowed) ? (
+                    renderer={attribute => {
+                        const annotations = attribute.annotations
+                            ? attribute.annotations
+                            : {};
+                        return attribute.name === "email" &&
+                            updateEmailFeatureEnabled &&
+                            updateEmailActionEnabled &&
+                            annotations["kc.required.action.supported"] &&
+                            (!isRegistrationEmailAsUsername || isEditUserNameAllowed) ? (
                             <Button
                                 id="update-email-btn"
                                 variant="link"
@@ -147,8 +150,8 @@ export const PersonalInfo = () => {
                             >
                                 {t("updateEmail")}
                             </Button>
-                        ) : undefined
-                    }
+                        ) : undefined;
+                    }}
                 />
                 {!allFieldsReadOnly() && (
                     <ActionGroup>

@@ -15,7 +15,8 @@ import {
 } from "@patternfly/react-core";
 import { useTranslation } from "react-i18next";
 import { useEnvironment } from "../../shared/keycloak-ui-shared";
-import type { Environment } from "../environment";
+import { type AccountEnvironment } from "..";
+import { token } from "../api/request";
 import "./UploadAvatarModal.css";
 
 interface UploadAvatarModalProps {
@@ -36,7 +37,7 @@ export const UploadAvatarModal: React.FC<UploadAvatarModalProps> = ({
     render
 }) => {
     const { t } = useTranslation();
-    const context = useEnvironment<Environment>();
+    const context = useEnvironment<AccountEnvironment>();
 
     const [isOpen, setIsOpen] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -117,10 +118,14 @@ export const UploadAvatarModal: React.FC<UploadAvatarModalProps> = ({
             const baseUrl = context.keycloak?.authServerUrl;
             const realm = context.keycloak?.realm;
 
+            // The extension only accepts bearer tokens for uploads (cookies are refused),
+            // and since 1.6.0 the token's azp must be listed in allowedWriteClients
+            // (default: account-console, which is this console's own client).
+            const accessToken = await token(context.keycloak)();
             const response = await fetch(`${baseUrl}/realms/${realm}/avatar`, {
                 method: "POST",
                 body: formData,
-                credentials: "include"
+                headers: { authorization: `Bearer ${accessToken}` }
             });
 
             if (!response.ok) {
